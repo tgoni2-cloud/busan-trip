@@ -143,7 +143,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-conten
     <div class="plist" id="plist"></div>
   </section>
   <section id="v-yt" hidden><div id="ytl"></div>
-    <p class="fine"><a href="https://www.youtube.com/results?search_query=%EB%B6%80%EC%82%B0+%EC%97%AC%ED%96%89" target="_blank" rel="noopener">유튜브에서 더 찾기</a></p></section>
+    </section>
   <section id="v-list" hidden>
     <h2>아내와 일정 맞추기</h2>
     <div class="card"><p style="margin:0 0 10px;font-size:15px">일정은 각자 폰에 저장돼요. 바꾼 사람이 <b>일정 보내기</b>를 누르고 카카오톡 등으로 링크를 보내면, 받은 사람이 링크를 열어 <b>이 일정으로 바꾸기</b>를 누르면 돼요.</p>
@@ -152,9 +152,6 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-conten
     <h2>네이버 지도 설정</h2>
     <div class="card"><p style="margin:0 0 8px;font-size:14px;color:var(--sub)">네이버 클라우드 플랫폼의 Maps Client ID를 넣으면 지도 탭에 실제 네이버 지도가 나와요. 비워 두면 개략도로 보여줘요.</p>
     <form class="addrow" id="keyForm" style="margin:0"><input id="keyIn" placeholder="Client ID" autocomplete="off" autocapitalize="off" aria-label="네이버 지도 Client ID"><button class="btn pri">저장</button></form></div>
-    <h2>유튜브 최신 영상</h2>
-    <div class="card"><p style="margin:0 0 8px;font-size:14px;color:var(--sub)">YouTube Data API 키를 넣으면 영상 탭이 열릴 때마다 최신 영상을 불러와요.</p>
-    <form class="addrow" id="ytKeyForm" style="margin:0"><input id="ytKeyIn" placeholder="API 키" autocomplete="off" autocapitalize="off" aria-label="YouTube API 키"><button class="btn pri">저장</button></form></div>
     <h2>여행 날짜</h2>
     <div class="card"><label class="f" style="margin:0"><span>여행 시작일 (1일차)</span><input type="date" id="startIn"></label></div>
     <h2>챙길 것</h2>
@@ -297,34 +294,17 @@ let renderMap=function(){
 }
 // ---- 유튜브 영상 ----
 const YT=[["여행 코스 · 브이로그", [["DnOTjorl26w", "부산 2박 3일 브이로그 · 광안리, 해운대, 기장 코스와 맛집"], ["ZXojb7P1JA8", "부산 2박 3일 브이로그 · 광안리 집중 탐구"], ["IHkbAgY7qR4", "뚜벅이 2박 3일 부산 코스 · 카페, 맛집 솔직 후기"], ["lv7LUYF_440", "부산 자주 가는 사람의 2박 3일 · 카페, 맛집, 숙소 추천"]]], ["맛집", [["PsrRZPUSY0M", "해운대 사는 부부의 광안리 · 해운대 맛집 5곳"], ["0e0YpQxtvZg", "광안리에 가면 꼭 가야 할 맛집 TOP3"], ["4UFA4coGXoU", "광안리 · 해운대 숨은 맛집 TOP4"], ["TujT7iEkb-s", "광안리 맛집 모음 · 1박 2일 맛집 코스"]]], ["해운대 · 해변열차", [["VlCOxA2x9Ls", "해운대 해변열차 · 스카이캡슐 총정리와 이용 팁"], ["J_uM3N_a4mQ", "블루라인파크 · 미포에서 청사포, 송정까지"]]], ["영도 · 감천 · 남포동", [["0zHjpbxyXik", "감천문화마을 · 흰여울문화마을 · 영도 하루 코스"], ["xh-N_gpu2ik", "영도 흰여울문화마을과 절영 해안산책로 걷기"], ["amPLHBKbryk", "남포동 · 감천문화마을 여행 쉽게 정리"]]], ["팬스타 크루즈", [["9y4Z93SEsHo", "부산-오사카 신상 크루즈 페리 팬스타 미라클호 탑승기"], ["DxUt-QDThp0", "19시간 배 타고 부산에서 오사카 · 팬스타 크루즈 후기"]]]];
-const YTT=['부산 여행','해운대 맛집','광안리 맛집','영도 흰여울','블루라인파크 해변열차','팬스타 크루즈'];
-let ytQ='부산 여행',ytO='date',YTKEY='',ytRes=null,ytErr='',ytBusy=false;try{YTKEY=localStorage.getItem('busan-trip-ytkey')||''}catch(e){}
 const unent=t=>{const d=document.createElement('textarea');d.innerHTML=String(t);return d.value};
 const ago=iso=>{const d=Math.floor((Date.now()-new Date(iso))/864e5);return d<1?'오늘':d<30?d+'일 전':d<365?Math.floor(d/30)+'개월 전':Math.floor(d/365)+'년 전'};
 const ytRow=(id,t,sub,th)=>`<a class="yt" href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener"><span class="th"><img src="${th}" alt="" loading="lazy" onerror="this.remove()"><i></i></span><span class="yt-t">${esc(t)}${sub?`<small style="display:block;font-weight:400;font-size:12px;color:var(--sub);margin-top:3px">${esc(sub)}</small>`:''}</span></a>`;
-async function fetchYt(){if(!YTKEY||ytBusy)return;ytBusy=true;ytErr='';renderYt();
-  const after=new Date(Date.now()-(ytO==='date'?60:365)*864e5).toISOString();
-  const u='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=20&regionCode=KR&relevanceLanguage=ko&q='+encodeURIComponent(ytQ)+'&order='+ytO+'&publishedAfter='+encodeURIComponent(after)+'&key='+encodeURIComponent(YTKEY);
-  try{const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||r.status);
-    ytRes={q:ytQ,o:ytO,at:Date.now(),items:(j.items||[]).filter(x=>x.id&&x.id.videoId).map(x=>({id:x.id.videoId,t:unent(x.snippet.title),c:unent(x.snippet.channelTitle),p:x.snippet.publishedAt,th:(x.snippet.thumbnails.medium||x.snippet.thumbnails.default||{}).url||''}))};
-    try{localStorage.setItem('busan-trip-yt',JSON.stringify(ytRes))}catch(e){}}catch(e){ytErr='영상을 불러오지 못했어요 ('+e.message+')'}
-  ytBusy=false;renderYt()}
-try{ytRes=JSON.parse(localStorage.getItem('busan-trip-yt')||'null')}catch(e){}
 let VJ=null;try{VJ=JSON.parse(localStorage.getItem('busan-trip-vj')||'null')}catch(e){}
 async function loadVJ(){try{const r=await fetch('videos.json',{cache:'no-store'});if(!r.ok)return;VJ=await r.json();try{localStorage.setItem('busan-trip-vj',JSON.stringify(VJ))}catch(e){}if(view==='yt')renderYt()}catch(e){}}
 function renderYt(){
-  const chips=`<div class="chips" id="ytChips">${YTT.map(t=>`<button data-q="${esc(t)}" aria-pressed="${t===ytQ}">${esc(t)}</button>`).join('')}</div>
-   <div class="seg" style="margin:8px 0 12px" id="ytOrd"><button data-o="date" aria-pressed="${ytO==='date'}">최신순</button><button data-o="viewCount" aria-pressed="${ytO==='viewCount'}">인기순</button></div>`;
-  const ytLink=`<a class="btn nv" style="background:#e62117" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ytQ)}&sp=${ytO==='date'?'CAI%253D':'CAM%253D'}" target="_blank" rel="noopener">유튜브에서 "${esc(ytQ)}" ${ytO==='date'?'최신순':'인기순'}으로 보기</a>`;
-  if(YTKEY){const ok=ytRes&&ytRes.q===ytQ&&ytRes.o===ytO;
-    $('#ytl').innerHTML=chips+(ytBusy?'<p class="fine">최신 영상을 불러오는 중…</p>':'')+(ytErr?`<div class="banner">${esc(ytErr)}</div>`:'')+
-     (ok?`<p class="fine" style="margin-top:0">${new Date(ytRes.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}에 불러온 목록 · 탭을 열 때마다 새로 불러와요</p><div class="res">${ytRes.items.map(v=>ytRow(v.id,v.t,v.c+' · '+ago(v.p),v.th)).join('')||'<p class="empty">영상이 없어요</p>'}</div>`:'')+`<p style="margin-top:12px">${ytLink}</p>`;
-    return}
-  $('#ytl').innerHTML=chips+`<p>${ytLink}</p>`+
-    (VJ&&Array.isArray(VJ.sections)?`<p class="fine" style="margin-top:0">${esc(new Date(VJ.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))} 업데이트 · 4시간마다 새 영상으로 갱신돼요</p>`+VJ.sections.map(x=>`<h2>${esc(x.title)}</h2><div class="res">${(x.items||[]).map(v=>ytRow(String(v.id),v.title,[v.channel,v.published?ago(v.published):''].filter(Boolean).join(' · '),`https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg`)).join('')}</div>`).join(''):
-    YT.map(([sec,l])=>`<h2>${sec}</h2><div class="res">${l.map(([id,t])=>ytRow(id,t,'',`https://i.ytimg.com/vi/${id}/mqdefault.jpg`)).join('')}</div>`).join(''))}
-$('#ytl').addEventListener('click',e=>{const c=e.target.closest('[data-q]'),o=e.target.closest('[data-o]');if(c){ytQ=c.dataset.q;renderYt();fetchYt()}if(o){ytO=o.dataset.o;renderYt();fetchYt()}});
-document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b&&b.dataset.v==='yt'){loadVJ();fetchYt()}});
+  const link=`<p><a class="btn nv" style="background:#e62117" href="https://www.youtube.com/results?search_query=${encodeURIComponent('부산 여행')}&sp=CAI%253D" target="_blank" rel="noopener">유튜브에서 부산 여행 최신 영상 더 보기</a></p>`;
+  const list=(typeof VJ!=='undefined'&&VJ&&Array.isArray(VJ.sections))?`<p class="fine" style="margin-top:0">${esc(new Date(VJ.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))} 업데이트 · 4시간마다 새 영상으로 갱신돼요</p>`+VJ.sections.map(x=>`<h2>${esc(x.title)}</h2><div class="res">${(x.items||[]).map(v=>ytRow(String(v.id),v.title,'',`https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg`)).join('')}</div>`).join('')
+   :YT.map(([sec,l])=>`<h2>${sec}</h2><div class="res">${l.map(([id,t])=>ytRow(id,t,'',`https://i.ytimg.com/vi/${id}/mqdefault.jpg`)).join('')}</div>`).join('');
+  $('#ytl').innerHTML=list+link}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b&&b.dataset.v==='yt')loadVJ()});
 // 검색
 const CATS=['전체','내 리스트','식사','술집','카페','관광','쇼핑','숙소','이동'];
 $('#chips').innerHTML=CATS.map(c=>`<button data-c="${c}" aria-pressed="${c==='전체'}">${c}</button>`).join('');
@@ -478,7 +458,7 @@ function renderWx(){const el=$('#wx');if(!el)return;
   const tips=[rp>=50?'우산 챙기기':'',ws>=9?'바람 강함 · 해변열차·스카이워크 체감 추위 주의':'',D.temperature_2m_min[i]<=0?'영하 · 두꺼운 외투':''].filter(Boolean).join(' · ');
   el.innerHTML=`<div class="wx"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">${WXI[ic]}</svg><span class="wt">${lab} · ${nm}<b>${Math.round(D.temperature_2m_min[i])}° / ${Math.round(D.temperature_2m_max[i])}°</b><small>비 ${rp}% · 바람 ${ws.toFixed(0)}m/s${tips?' · '+tips:''}</small></span>${link}</div>`}
 const _rp=renderPlan;renderPlan=function(){renderWx();_rp()};
-$('#startIn').value=START;$('#ytKeyIn').value=YTKEY;$('#ytKeyForm').addEventListener('submit',e=>{e.preventDefault();YTKEY=$('#ytKeyIn').value.trim();try{localStorage.setItem('busan-trip-ytkey',YTKEY)}catch(x){}ytRes=null;toast(YTKEY?'저장했어요. 영상 탭에서 최신 영상을 불러와요':'지웠어요')});
+$('#startIn').value=START;
 $('#startIn').addEventListener('change',e=>{START=e.target.value;try{localStorage.setItem('busan-trip-start',START)}catch(x){}WX=null;render();loadWx();toast(START?'여행 시작일을 저장했어요':'지웠어요')});
 loadWx();
 showSaved();render();checkHash();
