@@ -113,6 +113,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-conten
 .sbtns{display:flex;gap:8px;justify-content:space-between;margin-top:6px;flex-wrap:wrap}
 .olist{margin:0 0 12px;padding-left:22px}.olist li{margin:3px 0}
 .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;display:none;max-width:90vw}
+.wx-dummy{}.wx{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:10px}.wx svg{flex:none}.wt{flex:1;font-weight:600;font-size:15px}.wt b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.wt small{display:block;font-weight:400;font-size:12px;color:var(--sub)}
 .fine{font-size:12px;color:var(--sub);margin-top:14px}
 </style>
 </head>
@@ -124,7 +125,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-conten
   </div>
 </header>
 <main>
-  <section id="v-plan"><div id="banner"></div>
+  <section id="v-plan"><div id="banner"></div><div id="wx"></div>
     <div class="sum" id="sum"></div>
     <div class="tools"><button class="btn pri" id="optBtn">동선 최적화</button><button class="btn" id="addStop">+ 직접 추가</button></div>
     <ol class="tl" id="tl"></ol>
@@ -148,6 +149,8 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-conten
     <h2>네이버 지도 설정</h2>
     <div class="card"><p style="margin:0 0 8px;font-size:14px;color:var(--sub)">네이버 클라우드 플랫폼의 Maps Client ID를 넣으면 지도 탭에 실제 네이버 지도가 나와요. 비워 두면 개략도로 보여줘요.</p>
     <form class="addrow" id="keyForm" style="margin:0"><input id="keyIn" placeholder="Client ID" autocomplete="off" autocapitalize="off" aria-label="네이버 지도 Client ID"><button class="btn pri">저장</button></form></div>
+    <h2>여행 날짜</h2>
+    <div class="card"><label class="f" style="margin:0"><span>여행 시작일 (1일차)</span><input type="date" id="startIn"></label></div>
     <h2>챙길 것</h2>
     <form class="addrow" data-k="pack"><input placeholder="예: 보조배터리" aria-label="챙길 것 추가"><button class="btn pri">추가</button></form>
     <ul class="chk" id="c-pack"></ul>
@@ -238,7 +241,7 @@ function setSync(on,t){$('#dot').classList.toggle('on',on);$('#syncTxt').textCon
 const nowKey=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const editable=()=>live&&canWrite;
 
-function renderPlan(){
+let renderPlan=function(){
   const list=ordered(day);const nk=nowKey();let nowId=null;for(const s of list)if(String(s.time)<=nk)nowId=s.id;
   $('#banner').innerHTML=live?'':'<div class="banner">기본 일정을 보여주고 있어요. 공유 저장소에 연결되면 두 사람의 변경 사항이 실시간으로 함께 보여요.</div>';
   let tt=0,tf=0,pt=0,pc=0,rows=[];
@@ -379,7 +382,7 @@ live=true;canWrite=true;setSync(true,'이 폰에 저장됨');
 // ---- 링크로 일정 주고받기 ----
 const b64=u=>{let s='';u.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const unb64=t=>{const s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0))};
-const slim=()=>({s:stops.map(({id,day,time,title,place,cat,note,lat,lng,done})=>({id,day,time,title,place,cat,note,lat,lng,done})),c:checks.map(({id,kind,text,done,at})=>({id,kind,text,done,at})),t:Date.now()});
+const slim=()=>({s:stops.map(({id,day,time,title,place,cat,note,lat,lng,done})=>({id,day,time,title,place,cat,note,lat,lng,done})),c:checks.map(({id,kind,text,done,at})=>({id,kind,text,done,at})),t:Date.now(),d:START});
 async function pack(o){const raw=new TextEncoder().encode(JSON.stringify(o));
   if(window.CompressionStream){const z=await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();return 'z'+b64(new Uint8Array(z))}return 'j'+b64(raw)}
 async function unpack(t){const raw=unb64(t.slice(1));let u=raw;
@@ -396,7 +399,7 @@ async function checkHash(){const m=location.hash.match(/^#plan=([A-Za-z0-9_-]+)$
     $('#iBody').textContent=`${new Date(o.t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 보낸 일정이에요. 일정 ${o.s.length}개가 들어 있어요. 바꾸면 이 폰의 지금 일정은 받은 일정으로 대체돼요.`;
     $('#iscrim').classList.add('open')}catch(e){toast('링크를 읽지 못했어요')}}
 const clearHash=()=>history.replaceState(null,'',location.pathname);
-$('#iYes').addEventListener('click',()=>{if(incoming){stops=incoming.s.map(x=>({...x,id:String(x.id)}));checks=(incoming.c||[]).map(x=>({...x,id:String(x.id)}));commit();toast('받은 일정으로 바꿨어요')}incoming=null;$('#iscrim').classList.remove('open');clearHash()});
+$('#iYes').addEventListener('click',()=>{if(incoming){stops=incoming.s.map(x=>({...x,id:String(x.id)}));if(incoming.d){START=incoming.d;try{localStorage.setItem('busan-trip-start',START)}catch(e){}$('#startIn').value=START;WX=null;loadWx()}checks=(incoming.c||[]).map(x=>({...x,id:String(x.id)}));commit();toast('받은 일정으로 바꿨어요')}incoming=null;$('#iscrim').classList.remove('open');clearHash()});
 $('#iNo').addEventListener('click',()=>{incoming=null;$('#iscrim').classList.remove('open');clearHash()});
 window.addEventListener('hashchange',checkHash);
 
@@ -420,6 +423,36 @@ function drawNaver(){if(!nmap)return;nobjs.forEach(o=>o.setMap(null));nobjs=[];
   if(all.length)nmap.fitBounds(bounds,{top:30,right:30,bottom:30,left:30})}
 const _renderMap=renderMap;renderMap=function(){_renderMap();if(NKEY){$('#sketch').hidden=!!nmap;loadNaver();drawNaver()}};
 
+// ---- 날씨 (Open-Meteo, 키 없이 무료) ----
+let START='';try{START=localStorage.getItem('busan-trip-start')||''}catch(e){}
+let WX=null;try{WX=JSON.parse(localStorage.getItem('busan-trip-wx')||'null')}catch(e){}
+const WXC=c=>c===0?['맑음','sun']:c<=2?['구름 조금','sunc']:c===3?['흐림','cloud']:c<=48?['안개','cloud']:c<=67||(c>=80&&c<=82)?['비','rain']:c<=77||c===85||c===86?['눈','snow']:c>=95?['뇌우','rain']:['흐림','cloud'];
+const WXI={sun:'<circle cx="12" cy="12" r="5" fill="#f5a623"/><g stroke="#f5a623" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>',
+ sunc:'<circle cx="9" cy="9" r="4" fill="#f5a623"/><path d="M8 19h9a4 4 0 0 0 0-8 5 5 0 0 0-9.6 1.5A3.3 3.3 0 0 0 8 19z" fill="#b8c4d0"/>',
+ cloud:'<path d="M7 19h10a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.5 2A3.5 3.5 0 0 0 7 19z" fill="#9aa8b6"/>',
+ rain:'<path d="M7 15h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.8A3.1 3.1 0 0 0 7 15z" fill="#8a9bb0"/><g stroke="#2f7de1" stroke-width="2" stroke-linecap="round"><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></g>',
+ snow:'<path d="M7 15h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.8A3.1 3.1 0 0 0 7 15z" fill="#9aa8b6"/><g fill="#7fb3ff"><circle cx="8" cy="19" r="1.4"/><circle cx="12" cy="21" r="1.4"/><circle cx="16" cy="19" r="1.4"/></g>'};
+const dayDate=d=>{if(!START)return null;const[y,m,dd]=START.split('-').map(Number);return new Date(y,m-1,dd+d-1)};
+const ymd=t=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+const KD='일월화수목금토';
+async function loadWx(){if(!START||(WX&&Date.now()-WX.at<3*3600e3))return;
+  try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=35.16&longitude=129.10&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&forecast_days=16');
+    if(!r.ok)throw 0;const j=await r.json();WX={at:Date.now(),d:j.daily};try{localStorage.setItem('busan-trip-wx',JSON.stringify(WX))}catch(e){}render()}catch(e){}}
+function renderWx(){const el=$('#wx');if(!el)return;
+  document.querySelectorAll('#seg button').forEach(b=>{const t=dayDate(+b.dataset.d);b.textContent=b.dataset.d+'일차'+(t?` ${t.getMonth()+1}/${t.getDate()}`:'')});
+  const link='<a class="btn nv" href="https://search.naver.com/search.naver?query='+encodeURIComponent('부산 날씨')+'" target="_blank" rel="noopener"><b>N</b> 날씨</a>';
+  if(!START){el.innerHTML=`<div class="wx"><span class="wt">여행 날짜를 넣으면 날씨가 보여요<small>더보기 탭 → 여행 시작일</small></span>${link}</div>`;return}
+  const t=dayDate(day),k=ymd(t),lab=`${t.getMonth()+1}월 ${t.getDate()}일 (${KD[t.getDay()]})`;
+  const i=WX&&WX.d&&WX.d.time?WX.d.time.indexOf(k):-1;
+  if(i<0){const left=Math.round((t-new Date())/864e5);
+    el.innerHTML=`<div class="wx"><span class="wt">${lab}<small>${left>15?`여행 ${left-15}일 전쯤부터 예보가 보여요 · 12월 부산은 보통 아침 2°, 낮 10° 안팎`:'예보를 불러오지 못했어요'}</small></span>${link}</div>`;return}
+  const D=WX.d,[nm,ic]=WXC(D.weather_code[i]),rp=D.precipitation_probability_max[i]??0,ws=D.wind_speed_10m_max[i]??0;
+  const tips=[rp>=50?'우산 챙기기':'',ws>=9?'바람 강함 · 해변열차·스카이워크 체감 추위 주의':'',D.temperature_2m_min[i]<=0?'영하 · 두꺼운 외투':''].filter(Boolean).join(' · ');
+  el.innerHTML=`<div class="wx"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">${WXI[ic]}</svg><span class="wt">${lab} · ${nm}<b>${Math.round(D.temperature_2m_min[i])}° / ${Math.round(D.temperature_2m_max[i])}°</b><small>비 ${rp}% · 바람 ${ws.toFixed(0)}m/s${tips?' · '+tips:''}</small></span>${link}</div>`}
+const _rp=renderPlan;renderPlan=function(){renderWx();_rp()};
+$('#startIn').value=START;
+$('#startIn').addEventListener('change',e=>{START=e.target.value;try{localStorage.setItem('busan-trip-start',START)}catch(x){}WX=null;render();loadWx();toast(START?'여행 시작일을 저장했어요':'지웠어요')});
+loadWx();
 showSaved();render();checkHash();
 setInterval(()=>{if(view==='plan')renderPlan()},60000);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
