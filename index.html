@@ -62,7 +62,7 @@ main{max-width:640px;margin:0 auto;padding:14px 16px calc(96px + env(safe-area-i
 .empty{text-align:center;color:var(--sub);padding:40px 10px}
 .cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:stretch;font-size:13px}
 .opt{border-radius:12px;padding:6px 10px;background:color-mix(in srgb,var(--sand) 70%,transparent);border:1.5px solid transparent;line-height:1.35}
-.opt.best{border-color:var(--sea)}.opt strong{display:block;font-size:12px;color:var(--sub)}
+.opt{font:inherit;color:inherit;text-align:left;cursor:pointer}.opt.best{border-color:var(--sea);background:var(--sea2)}.legx{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--sub);margin-top:4px}.legdel{border:0;background:none;color:var(--coral);font:inherit;font-size:12px;font-weight:600;padding:6px 0;min-height:32px;cursor:pointer}.opt strong{display:block;font-size:12px;color:var(--sub)}
 .opt span{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;display:block}
 .opt em{font-style:normal;font-size:11px;font-weight:700;color:var(--sea)}
 .cmp a{display:grid;place-items:center;padding:0 10px;border-radius:12px;background:var(--naver);color:#fff;font-weight:800;text-decoration:none;font-size:12px;min-width:44px;text-align:center;line-height:1.2}
@@ -193,7 +193,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-conten
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const naver=q=>'https://map.naver.com/p/search/'+encodeURIComponent(q);
-const route=(a,b)=>`nmap://route/public?slat=${a.lat}&slng=${a.lng}&sname=${encodeURIComponent(a.title)}&dlat=${b.lat}&dlng=${b.lng}&dname=${encodeURIComponent(b.title)}&appname=busantrip.app`;
+const route=(a,b,m)=>`nmap://route/${m==='taxi'?'car':'public'}?slat=${a.lat}&slng=${a.lng}&sname=${encodeURIComponent(a.title)}&dlat=${b.lat}&dlng=${b.lng}&dname=${encodeURIComponent(b.title)}&appname=busantrip.app`;
 const won=n=>n.toLocaleString('ko-KR')+'원';
 let db=null,user=null,me=null,canWrite=true,day=1,view='plan',stops=[],checks=[],names={},editId=null,live=false,cat='전체',plan=null;
 
@@ -239,14 +239,19 @@ const editable=()=>live&&canWrite;
 let renderPlan=function(){
   const list=ordered(day);const nk=nowKey();let nowId=null;for(const s of list)if(String(s.time)<=nk)nowId=s.id;
   $('#banner').innerHTML=live?'':'<div class="banner">기본 일정을 보여주고 있어요. 공유 저장소에 연결되면 두 사람의 변경 사항이 실시간으로 함께 보여요.</div>';
-  let tt=0,tf=0,pt=0,pc=0,rows=[];
+  let tt=0,tf=0,pt=0,pc=0,mt=0,mc=0,rows=[];
   list.forEach((s,i)=>{
-    if(i>0&&hasPos(list[i-1])&&hasPos(s)&&hav(list[i-1],s)>0.05){const a=list[i-1],L=leg(a,s);tt+=L.tMin;tf+=L.fare;pt+=L.pMin;pc+=L.pCost;
-      const fast=L.tMin<L.pMin;
+    if(i>0&&hasPos(list[i-1])&&hasPos(s)&&hav(list[i-1],s)>0.05){const a=list[i-1],L=leg(a,s),sid=esc(s.id),ed=editable();
+      if(s.mode==='none'){rows.push(`<li class="leg"><div></div><div></div><div>${ed?`<button class="btn add" style="margin:0;min-height:40px" data-mode="" data-sid="${sid}">+ 길찾기 추가</button>`:''}</div></li>`)}
+      else{tt+=L.tMin;tf+=L.fare;pt+=L.pMin;pc+=L.pCost;
+      const fast=L.tMin<L.pMin,pick=s.mode==='taxi'||s.mode==='transit'?s.mode:(fast?'taxi':'transit');
+      if(pick==='taxi'){mt+=L.tMin;mc+=L.fare}else{mt+=L.pMin;mc+=L.pCost}
+      const tag=(m,rec)=>s.mode===m?' <em>선택함</em>':(!s.mode&&rec?' <em>추천</em>':'');
       rows.push(`<li class="leg"><div></div><div></div><div><div class="cmp">
-        <div class="opt${!fast?' best':''}"><strong>${L.pLabel}${L.pCost?' · 2인':''}</strong><span>${L.pMin}분</span><span>${L.pCost?won(L.pCost):'무료'}</span>${!fast?' <em>추천</em>':''}</div>
-        <div class="opt${fast?' best':''}"><strong>택시 · 약 ${L.km.toFixed(1)}km</strong><span>${L.tMin}분</span><span>${won(L.fare)}</span>${fast?' <em>'+(L.pMin-L.tMin)+'분 빠름</em>':''}</div>
-        <a href="${route(a,s)}" aria-label="네이버 지도 길찾기">N<br>길찾기</a></div></div></li>`)}
+        <button class="opt${pick==='transit'?' best':''}" data-mode="transit" data-sid="${sid}" aria-pressed="${s.mode==='transit'}"><strong>${L.pLabel}${L.pCost?' · 2인':''}</strong><span>${L.pMin}분</span><span>${L.pCost?won(L.pCost):'무료'}</span>${tag('transit',!fast)}</button>
+        <button class="opt${pick==='taxi'?' best':''}" data-mode="taxi" data-sid="${sid}" aria-pressed="${s.mode==='taxi'}"><strong>택시 · 약 ${L.km.toFixed(1)}km</strong><span>${L.tMin}분</span><span>${won(L.fare)}</span>${tag('taxi',fast)}${fast&&!s.mode?'':''}</button>
+        <a href="${route(a,s,pick)}" aria-label="네이버 지도 길찾기">N<br>길찾기</a></div>
+        ${ed?`<div class="legx"><span>${s.mode?'':'눌러서 이동 방법 선택'}</span><button class="legdel" data-mode="none" data-sid="${sid}">길찾기 삭제</button></div>`:''}</div></li>`)}}
     const b=s.by&&names[s.by];
     rows.push(`<li class="stop${s.done?' done':''}${s.id===nowId?' now':''}"><div class="time">${esc(s.time)}</div><div class="pin"></div>
     <div class="card"><div class="ttl"><span style="flex:1">${esc(s.title)}</span><span class="cat">${esc(s.cat||'관광')}</span></div>
@@ -254,7 +259,7 @@ let renderPlan=function(){
     <div class="acts"><a class="btn nv" href="${naver(s.place||s.title)}" target="_blank" rel="noopener"><b>N</b> 지도</a>
     ${editable()?`<button class="btn" data-done="${esc(s.id)}">${s.done?'다녀옴 취소':'다녀왔어요'}</button><button class="btn" data-edit="${esc(s.id)}">수정</button><button class="btn del" data-del="${esc(s.id)}">삭제</button>`:''}</div></div></li>`)});
   $('#tl').innerHTML=rows.length?rows.join(''):'<li class="empty">이 날은 아직 일정이 없어요. 검색 탭에서 장소를 추가해 보세요.</li>';
-  $('#sum').innerHTML=list.length>1?`<div><small>모두 대중교통·도보 (2인)</small><b>${Math.floor(pt/60)?Math.floor(pt/60)+'시간 ':''}${pt%60}분</b><b>${won(pc)}</b></div><div><small>모두 택시</small><b>${Math.floor(tt/60)?Math.floor(tt/60)+'시간 ':''}${tt%60}분</b><b>${won(tf)}</b></div>`:'';
+  $('#sum').innerHTML=list.length>1?`<div><small>모두 대중교통·도보 (2인)</small><b>${Math.floor(pt/60)?Math.floor(pt/60)+'시간 ':''}${pt%60}분</b><b>${won(pc)}</b></div><div><small>모두 택시</small><b>${Math.floor(tt/60)?Math.floor(tt/60)+'시간 ':''}${tt%60}분</b><b>${won(tf)}</b></div><div style="grid-column:1/-1;border-color:var(--sea)"><small>내가 고른 이동 합계</small><b>${Math.floor(mt/60)?Math.floor(mt/60)+'시간 ':''}${mt%60}분 · ${won(mc)}</b></div>`:'';
   $('#addStop').hidden=$('#optBtn').hidden=!editable();
 }
 // 동선 최적화: 첫 장소와 마지막 장소는 고정, 가운데 순서를 최단 거리로
@@ -354,7 +359,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();$('#os
 async function guard(fn){try{await fn();return true}catch(err){if(err&&err.code==='invalid_argument'){canWrite=false;toast('보기 전용으로 열려 있어요');render()}else if(err&&err.code==='quota_exceeded')toast('저장 공간이 가득 찼어요');else toast('저장하지 못했어요. 다시 시도해 주세요');return false}}
 $('#sheet').addEventListener('submit',e=>{e.preventDefault();if(!db)return;
   const old=stops.find(s=>s.id===editId)||{};
-  const body={day:+$('#fDay').value,time:$('#fTime').value,title:$('#fTitle').value.trim(),place:$('#fPlace').value.trim(),cat:$('#fCat').value,note:$('#fNote').value.trim(),done:!!old.done,by:me,at:Date.now()};
+  const body={day:+$('#fDay').value,time:$('#fTime').value,title:$('#fTitle').value.trim(),place:$('#fPlace').value.trim(),cat:$('#fCat').value,note:$('#fNote').value.trim(),done:!!old.done,mode:old.mode||'',by:me,at:Date.now()};
   const key=body.place||body.title;
   if(hasPos(old)&&(old.place||old.title)===key){body.lat=old.lat;body.lng=old.lng}
   else{const p=PL.find(x=>x.title===key||x.title===body.title);if(p){body.lat=p.lat;body.lng=p.lng}}
@@ -362,7 +367,7 @@ $('#sheet').addEventListener('submit',e=>{e.preventDefault();if(!db)return;
   guard(()=>editId?db.collection('stops').doc(editId).set(body):db.collection('stops').add(body)).then(ok=>ok&&toast('저장했어요'))});
 const delStop=id=>guard(()=>db.collection('stops').doc(id).delete()).then(ok=>ok&&toast('삭제했어요'));
 $('#sDel').addEventListener('click',()=>{if(!db||!editId)return;const id=editId;closeSheet();delStop(id)});
-$('#tl').addEventListener('click',e=>{const d=e.target.closest('[data-done]'),ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]');
+$('#tl').addEventListener('click',e=>{const mo=e.target.closest('[data-mode]');if(mo&&db&&editable()){const sid=mo.dataset.sid,s=stops.find(x=>x.id===sid);if(s){const m=mo.dataset.mode,v=(m&&s.mode===m)?'':m;guard(()=>db.collection('stops').doc(sid).update({mode:v,by:me,at:Date.now()})).then(ok=>ok&&toast(v==='none'?'길찾기를 지웠어요':v==='taxi'?'택시로 이동해요':v==='transit'?'대중교통으로 이동해요':m===''?'길찾기를 다시 넣었어요':'선택을 풀었어요'))}return}const d=e.target.closest('[data-done]'),ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]');
   if(ed)openSheet(stops.find(s=>s.id===ed.dataset.edit));
   if(dl&&db){if(dl.dataset.sure){delStop(dl.dataset.del)}else{dl.dataset.sure='1';dl.textContent='한 번 더 눌러 삭제';setTimeout(()=>{if(dl.isConnected){delete dl.dataset.sure;dl.textContent='삭제'}},3000)}}
   if(d&&db){const s=stops.find(x=>x.id===d.dataset.done);guard(()=>db.collection('stops').doc(s.id).update({done:!s.done,by:me,at:Date.now()}))}});
@@ -390,7 +395,7 @@ live=true;canWrite=true;setSync(true,'이 폰에 저장됨');
 // ---- 링크로 일정 주고받기 ----
 const b64=u=>{let s='';u.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const unb64=t=>{const s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0))};
-const slim=()=>({s:stops.map(({id,day,time,title,place,cat,note,lat,lng,done})=>({id,day,time,title,place,cat,note,lat,lng,done})),c:checks.map(({id,kind,text,done,at})=>({id,kind,text,done,at})),t:Date.now(),d:START});
+const slim=()=>({s:stops.map(({id,day,time,title,place,cat,note,lat,lng,done,mode})=>({id,day,time,title,place,cat,note,lat,lng,done,mode})),c:checks.map(({id,kind,text,done,at})=>({id,kind,text,done,at})),t:Date.now(),d:START});
 async function pack(o){const raw=new TextEncoder().encode(JSON.stringify(o));
   if(window.CompressionStream){const z=await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();return 'z'+b64(new Uint8Array(z))}return 'j'+b64(raw)}
 async function unpack(t){const raw=unb64(t.slice(1));let u=raw;
